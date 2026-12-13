@@ -1,7 +1,7 @@
 import asyncio
 import os
-import requests
 from bs4 import BeautifulSoup
+from curl_cffi import requests
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 
@@ -27,16 +27,12 @@ def check_ticket_availability() -> tuple[bool, str]:
     Returns (True, summary) only when all required phrases are present
     and all 'not-yet-open' phrases are absent from the page text.
     """
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/120.0.0.0 Safari/537.36"
-        )
-    }
-
     try:
-        response = requests.get(THEATER_URL, headers=headers, timeout=10)
+        response = requests.get(
+            THEATER_URL,
+            impersonate="chrome",
+            timeout=15,
+        )
         response.raise_for_status()
     except Exception as e:
         print(f"[!] Error fetching webpage: {e}")
