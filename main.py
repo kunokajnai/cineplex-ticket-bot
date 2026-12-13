@@ -8,6 +8,7 @@ from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 # --- CONFIGURATION ---
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 CHAT_ID = os.environ.get("CHAT_ID", "")
+PROXY_URL = os.environ.get("PROXY_URL", "").strip()
 THEATER_URL = "https://starcineplex.com/movies/avengers-doomsday"
 CHECK_INTERVAL_SECONDS = 60  # Check every 1 minute
 
@@ -21,24 +22,31 @@ REQUIRED_ABSENT_PHRASES = [
     "bookings open closer to release",
 ]
 
+HEADERS = {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://starcineplex.com/",
+}
+
 
 def check_ticket_availability() -> tuple[bool, str]:
     """
     Returns (True, summary) only when all required phrases are present
     and all 'not-yet-open' phrases are absent from the page text.
     """
+    proxies = {"http": PROXY_URL, "https": PROXY_URL} if PROXY_URL else None
+
     try:
-        response = requests.get(
-            THEATER_URL,
-            impersonate="chrome",
-            timeout=15,
-        )
-        response.raise_for_status()
+        with requests.Session(impersonate="chrome", timeout=15) as session:
+            session.get("https://starcineplex.com/", headers=HEADERS, proxies=proxies)
+            response = session.get(THEATER_URL, headers=HEADERS, proxies=proxies)
+            response.raise_for_status()
+            html = response.text
     except Exception as e:
         print(f"[!] Error fetching webpage: {e}")
         return False, ""
 
-    soup = BeautifulSoup(response.text, "html.parser")
+    soup = BeautifulSoup(html, "html.parser")
     page_text = " ".join(soup.get_text().lower().split())
 
     has_required = all(phrase in page_text for phrase in REQUIRED_PRESENT_PHRASES)
